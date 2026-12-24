@@ -96,6 +96,7 @@
 
   function minutesOf(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
   function fmtTime(totalMin) {
+    totalMin = Math.round(totalMin);
     totalMin = ((totalMin % 1440) + 1440) % 1440;
     return String(Math.floor(totalMin / 60)).padStart(2,'0') + ':' + String(totalMin % 60).padStart(2,'0');
   }
