@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>수면 사이클 계산기 | 몇 시에 자야 개운할까</title>
+<meta name="description" content="기상 시각을 입력하면 90분 수면 사이클 기준으로 개운하게 일어날 수 있는 취침 시각을 계산해 드립니다. 지금 바로 잘 때의 기상 시각도 확인할 수 있어요.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background: #10131c; color: #eef0f6; padding: 24px 16px 48px; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.3; margin-bottom: 8px; }
+  .sub { color: #a7adc0; font-size: 15px; line-height: 1.55; margin-bottom: 24px; }
+  .card { background: #1a1f2e; border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+  .tabs button { flex: 1; font-size: 15px; font-weight: 700; padding: 12px 6px;
+                 border-radius: 10px; border: 1.5px solid #333a52;
+                 background: transparent; color: #a7adc0; cursor: pointer; }
+  .tabs button.on { background: #6c7bff; border-color: #6c7bff; color: #fff; }
+  label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .hint { font-size: 13px; color: #7c8299; font-weight: 400; }
+  input { width: 100%; font-size: 18px; padding: 12px 14px; border: 1.5px solid #333a52;
+          border-radius: 10px; margin-bottom: 16px; background: #121625; color: #eef0f6; }
+  input:focus { outline: none; border-color: #6c7bff; }
+  button.calc { width: 100%; font-size: 17px; font-weight: 700; color: #fff;
+           background: #6c7bff; border: 0; border-radius: 12px; padding: 15px; cursor: pointer; }
+  button.calc:active { opacity: .85; }
+  #result { display: none; }
+  .rhead { font-size: 15px; color: #a7adc0; margin-bottom: 14px; }
+  .rhead b { color: #eef0f6; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 11px 8px; text-align: left; border-bottom: 1px solid #262c42; }
+  th { font-size: 13px; color: #7c8299; font-weight: 600; }
+  td.time { font-weight: 700; font-size: 17px; white-space: nowrap; }
+  tr.best td { background: #232a47; }
+  tr.best td:first-child { border-radius: 8px 0 0 8px; }
+  tr.best td:last-child { border-radius: 0 8px 8px 0; }
+  .badge { display: inline-block; background: #6c7bff; color: #fff; font-size: 11px;
+           font-weight: 700; border-radius: 6px; padding: 2px 6px; margin-left: 6px;
+           vertical-align: 1px; }
+  .note { font-size: 13px; color: #7c8299; line-height: 1.6; margin-top: 14px; }
+  .formula { font-size: 14px; color: #a7adc0; line-height: 1.7; }
+  .formula b { color: #eef0f6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌙 수면 사이클 계산기</h1>
+  <p class="sub">수면은 약 90분 주기로 반복돼요. 사이클이 끝나는 시점에 일어나면
+  같은 시간을 자도 훨씬 개운합니다. 몇 시에 자야 할지 계산해 드릴게요.</p>
+
+  <div class="card">
+    <div class="tabs">
+      <button id="tabWake" class="on">기상 시각 기준</button>
+      <button id="tabNow">지금 바로 자기</button>
+    </div>
+    <div id="wakeBox">
+      <label for="wake">일어나야 하는 시각</label>
+      <input id="wake" type="time" value="07:00">
+    </div>
+    <label for="latency">잠드는 데 걸리는 시간 <span class="hint">(분, 기본 15분)</span></label>
+    <input id="latency" type="number" inputmode="numeric" min="0" max="120" value="15">
+    <button class="calc" id="calc">계산하기</button>
+  </div>
+
+  <div class="card" id="result">
+    <p class="rhead" id="rhead"></p>
+    <table>
+      <thead><tr><th>수면 사이클</th><th>총 수면</th><th id="timeHead">취침 시각</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="note">※ 90분 주기는 평균적인 참고값으로, 실제 수면 주기는 사람마다 다릅니다.
+    수면 장애가 의심되면 전문가와 상담하세요.</p>
+  </div>
+
+  <div class="card">
+    <p class="formula"><b>어떻게 계산하나요?</b><br>
+    기상 시각에서 90분 × 사이클 수와 잠드는 시간을 빼서 취침 시각을 구합니다.
+    보통 5~6사이클(7시간 30분~9시간)이 권장 수면량에 해당해요.</p>
+  </div>
+</div>
+
+<script>
+  var mode = "wake";
+  var tabWake = document.getElementById("tabWake");
+  var tabNow = document.getElementById("tabNow");
+  function setMode(m) {
+    mode = m;
+    tabWake.classList.toggle("on", m === "wake");
+    tabNow.classList.toggle("on", m === "now");
+    document.getElementById("wakeBox").style.display = m === "wake" ? "block" : "none";
+    document.getElementById("result").style.display = "none";
+  }
+  tabWake.addEventListener("click", function () { setMode("wake"); });
+  tabNow.addEventListener("click", function () { setMode("now"); });
+
+  function fmt(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h < 12 ? "오전" : "오후";
+    var h12 = h % 12 === 0 ? 12 : h % 12;
+    return ap + " " + h12 + ":" + (m < 10 ? "0" : "") + m;
+  }
+  function calculate() {
+    var latency = parseInt(document.getElementById("latency").value, 10);
+    if (isNaN(latency) || latency < 0 || latency > 120) latency = 15;
+    var base, head, timeHead;
+    if (mode === "wake") {
+      var v = document.getElementById("wake").value;
+      if (!v) { alert("기상 시각을 입력해 주세요."); return; }
+      var parts = v.split(":");
+      base = new Date();
+      base.setHours(parseInt(parts[0], 10), parseInt(parts[1], 10), 0, 0);
+      head = "<b>" + fmt(base) + "</b>에 일어나려면, 이 시각에 주무세요";
+      timeHead = "취침 시각";
+    } else {
+      base = new Date();
+      head = "지금(<b>" + fmt(base) + "</b>) 바로 자면, 이 시각에 일어나세요";
+      timeHead = "기상 시각";
+    }
+    document.getElementById("rhead").innerHTML = head;
+    document.getElementById("timeHead").textContent = timeHead;
+    var html = "";
+    [6, 5, 4, 3].forEach(function (cycles) {
+      var mins = cycles * 90;
+      var t = new Date(base.getTime() + (mode === "wake" ? -1 : 1) * (mins + latency) * 60000);
+      var best = cycles >= 5;
+      html += "<tr" + (best ? ' class="best"' : "") + "><td>" + cycles + "사이클" +
+        (cycles === 5 ? '<span class="badge">추천</span>' : "") + "</td><td>" +
+        Math.floor(mins / 60) + "시간" + (mins % 60 ? " " + (mins % 60) + "분" : "") +
+        '</td><td class="time">' + fmt(t) + "</td></tr>";
+    });
+    document.getElementById("rows").innerHTML = html;
+    var result = document.getElementById("result");
+    result.style.display = "block";
+    result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  document.getElementById("calc").addEventListener("click", calculate);
+</script>
+</body>
+</html>
