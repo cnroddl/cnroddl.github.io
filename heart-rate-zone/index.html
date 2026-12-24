@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>지방 연소 심박수 계산기 | 카르보넨 공식 심박수 존</title>
+<meta name="description" content="나이와 안정시 심박수만 입력하면 카르보넨 공식으로 지방 연소 구간(60~70%)을 비롯한 운동 강도별 목표 심박수를 계산해 드립니다.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background: #f6f7f9; color: #1c1e21; padding: 24px 16px 48px; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.3; margin-bottom: 8px; }
+  .sub { color: #5b6068; font-size: 15px; line-height: 1.55; margin-bottom: 24px; }
+  .card { background: #fff; border-radius: 16px; padding: 20px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.06); margin-bottom: 16px; }
+  label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .hint { font-size: 13px; color: #8a8f98; font-weight: 400; }
+  input { width: 100%; font-size: 18px; padding: 12px 14px; border: 1.5px solid #dfe3e8;
+          border-radius: 10px; margin-bottom: 16px; }
+  input:focus { outline: none; border-color: #ff5a5f; }
+  button { width: 100%; font-size: 17px; font-weight: 700; color: #fff;
+           background: #ff5a5f; border: 0; border-radius: 12px; padding: 15px; cursor: pointer; }
+  button:active { opacity: .85; }
+  .tip { font-size: 13.5px; color: #5b6068; line-height: 1.6; margin-top: 14px; }
+  #result { display: none; }
+  .maxhr { font-size: 15px; color: #5b6068; margin-bottom: 14px; }
+  .maxhr b { color: #1c1e21; font-size: 17px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { padding: 11px 8px; text-align: left; border-bottom: 1px solid #eef0f2; }
+  th { font-size: 13px; color: #8a8f98; font-weight: 600; }
+  td.bpm { font-weight: 700; white-space: nowrap; }
+  tr.fat td { background: #fff1f1; }
+  tr.fat td:first-child { border-radius: 8px 0 0 8px; }
+  tr.fat td:last-child { border-radius: 0 8px 8px 0; }
+  .badge { display: inline-block; background: #ff5a5f; color: #fff; font-size: 11px;
+           font-weight: 700; border-radius: 6px; padding: 2px 6px; margin-left: 6px;
+           vertical-align: 1px; }
+  .note { font-size: 13px; color: #8a8f98; line-height: 1.6; margin-top: 14px; }
+  .formula { font-size: 14px; color: #5b6068; line-height: 1.7; }
+  .formula b { color: #1c1e21; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>❤️ 지방 연소 심박수 계산기</h1>
+  <p class="sub">나이와 안정시 심박수만 입력하면, 카르보넨(Karvonen) 공식으로
+  지방이 잘 타는 심박수 구간을 비롯한 운동 강도별 목표 심박수를 알려드려요.</p>
+
+  <div class="card">
+    <label for="age">나이 <span class="hint">(필수)</span></label>
+    <input id="age" type="number" inputmode="numeric" min="10" max="100" placeholder="예: 38">
+    <label for="rest">안정시 심박수 <span class="hint">(선택, 모르면 비워두세요 · 기본값 65bpm)</span></label>
+    <input id="rest" type="number" inputmode="numeric" min="30" max="120" placeholder="예: 65">
+    <button id="calc">내 심박수 구간 계산하기</button>
+    <p class="tip">💡 안정시 심박수는 아침에 일어나 앉은 상태로, 손목이나 목의 맥박을
+    15초 동안 세어 4를 곱하면 됩니다.</p>
+  </div>
+
+  <div class="card" id="result">
+    <p class="maxhr">예상 최대심박수 <b id="maxhr"></b> bpm · 안정시 심박수 <b id="resthr"></b> bpm</p>
+    <table>
+      <thead><tr><th>운동 강도</th><th>구간</th><th>목표 심박수</th></tr></thead>
+      <tbody id="zones"></tbody>
+    </table>
+    <p class="note">※ 이 계산기는 일반적인 참고용입니다. 심장 질환이 있거나 약을 복용 중이라면
+    운동 전 전문가와 상담하세요. 최대심박수(220 − 나이)는 개인차가 큰 추정값입니다.</p>
+  </div>
+
+  <div class="card">
+    <p class="formula"><b>카르보넨 공식</b><br>
+    목표 심박수 = 안정시 심박수 + (최대심박수 − 안정시 심박수) × 운동 강도<br>
+    단순히 최대심박수의 %로 계산하는 방식보다 개인의 체력 수준이 반영돼 더 정확합니다.
+    지방 연소 구간은 보통 강도 60~70%로 봅니다.</p>
+  </div>
+</div>
+
+<script>
+  var ZONES = [
+    { name: "워밍업 · 회복", lo: 0.50, hi: 0.60 },
+    { name: "지방 연소",     lo: 0.60, hi: 0.70, fat: true },
+    { name: "심폐 지구력",   lo: 0.70, hi: 0.80 },
+    { name: "고강도",        lo: 0.80, hi: 0.90 },
+    { name: "최대 강도",     lo: 0.90, hi: 1.00 }
+  ];
+  function calculate() {
+    var age = parseInt(document.getElementById("age").value, 10);
+    var restInput = parseInt(document.getElementById("rest").value, 10);
+    var rest = isNaN(restInput) ? 65 : restInput;
+    if (isNaN(age) || age < 10 || age > 100) { alert("나이를 입력해 주세요."); return; }
+    if (rest < 30 || rest > 120) { alert("안정시 심박수는 30~120 사이로 입력해 주세요."); return; }
+    var maxHr = 220 - age;
+    var reserve = maxHr - rest;
+    document.getElementById("maxhr").textContent = maxHr;
+    document.getElementById("resthr").textContent = rest;
+    var html = "";
+    ZONES.forEach(function (z) {
+      var lo = Math.round(rest + reserve * z.lo);
+      var hi = Math.round(rest + reserve * z.hi);
+      html += "<tr" + (z.fat ? ' class="fat"' : "") + "><td>" + z.name +
+        (z.fat ? '<span class="badge">지방 연소</span>' : "") + "</td><td>" +
+        Math.round(z.lo * 100) + "~" + Math.round(z.hi * 100) + "%</td>" +
+        '<td class="bpm">' + lo + "~" + hi + " bpm</td></tr>";
+    });
+    document.getElementById("zones").innerHTML = html;
+    var result = document.getElementById("result");
+    result.style.display = "block";
+    result.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  document.getElementById("calc").addEventListener("click", calculate);
+  document.addEventListener("keydown", function (e) { if (e.key === "Enter") calculate(); });
+</script>
+</body>
+</html>
