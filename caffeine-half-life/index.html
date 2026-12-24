@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>카페인 반감기 계산기 — 지금 몸에 남은 카페인</title>
+<meta name="description" content="커피를 마신 시각과 카페인 양을 넣으면 반감기 기준으로 지금과 취침 시각에 몸에 남은 카페인을 계산합니다.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background: #f6f7f9; color: #1c1e21; padding: 32px 16px; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 25px; margin-bottom: 8px; }
+  .sub { color: #5b6068; font-size: 15px; margin-bottom: 22px; line-height: 1.55; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 14px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input, select { width: 100%; max-width: 100%; min-width: 0; padding: 12px; font-size: 16px;
+                  border: 1px solid #d8dce1; border-radius: 10px; background: #fff; }
+  input[type="time"] { display: block; height: 48px; text-align: left;
+                       -webkit-appearance: none; appearance: none; }
+  input[type="range"] { padding: 0; height: 32px; accent-color: #6f4e37; }
+  .half-head { display: flex; justify-content: space-between; align-items: center; }
+  .half-badge { background: #6f4e37; color: #fff; font-weight: 700; font-size: 14px;
+                border-radius: 999px; padding: 3px 12px; min-width: 64px; text-align: center; }
+  .ticks { display: flex; justify-content: space-between; color: #8a8f98; font-size: 12px;
+           margin-top: 2px; padding: 0 2px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .presets button { border: 1px solid #d8dce1; background: #f6f7f9; border-radius: 999px;
+                    padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  .presets button.on { background: #6f4e37; color: #fff; border-color: #6f4e37; }
+  .big { font-size: 34px; font-weight: 800; color: #6f4e37; }
+  .row { display: flex; justify-content: space-between; padding: 9px 0;
+         border-bottom: 1px solid #eef0f2; font-size: 15px; }
+  .row:last-child { border-bottom: none; }
+  .note { color: #8a8f98; font-size: 13px; line-height: 1.6; margin-top: 6px; }
+  .bar { height: 10px; background: #eef0f2; border-radius: 999px; overflow: hidden; margin: 10px 0 4px; }
+  .bar i { display: block; height: 100%; background: #b08968; border-radius: 999px; transition: width .3s; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>☕ 카페인 반감기 계산기</h1>
+  <p class="sub">커피를 마신 뒤 몸에 카페인이 얼마나 남았는지, 반감기 기준으로 계산해요.</p>
+
+  <div class="card">
+    <label for="mg">카페인 양 (mg)</label>
+    <input id="mg" type="number" value="150" min="0" max="1000" step="10">
+    <div class="presets" id="presets">
+      <button data-mg="75">에스프레소 1샷 · 75</button>
+      <button data-mg="150" class="on">아메리카노 · 150</button>
+      <button data-mg="200">에너지드링크 · 200</button>
+      <button data-mg="50">녹차 · 50</button>
+    </div>
+
+    <label for="drank">마신 시각</label>
+    <input id="drank" type="time">
+
+    <label for="bed">잘 시각</label>
+    <input id="bed" type="time" value="23:00">
+
+    <div class="half-head">
+      <label for="half" style="margin:14px 0 6px">반감기</label>
+      <span class="half-badge" id="halfLabel">5시간</span>
+    </div>
+    <input id="half" type="range" min="3" max="7" step="0.5" value="5">
+    <div class="ticks"><span>3시간</span><span>5시간</span><span>7시간</span></div>
+    <p class="note">성인 평균은 약 5시간이에요. 카페인에 민감하면 길게, 둔감하면 짧게 잡아보세요.</p>
+  </div>
+
+  <div class="card">
+    <div class="note">지금 몸에 남은 카페인 (추정)</div>
+    <div class="big" id="nowMg">– mg</div>
+    <div class="bar"><i id="bar" style="width:0%"></i></div>
+    <div class="note" id="nowPct"></div>
+    <div style="margin-top:14px" id="rows"></div>
+  </div>
+
+  <p class="note">반감기 공식(남은 양 = 처음 양 × 0.5^(지난 시간 ÷ 반감기))으로 계산한 참고용 추정치예요.
+  실제 대사 속도는 체질, 약, 임신 여부 등에 따라 달라질 수 있어요.</p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const now = new Date();
+  $('drank').value = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+
+  document.querySelectorAll('#presets button').forEach(b => {
+    b.addEventListener('click', () => {
+      $('mg').value = b.dataset.mg;
+      document.querySelectorAll('#presets button').forEach(x => x.classList.toggle('on', x === b));
+      calc();
+    });
+  });
+
+  function minutesOf(t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
+  function fmtTime(totalMin) {
+    totalMin = ((totalMin % 1440) + 1440) % 1440;
+    return String(Math.floor(totalMin / 60)).padStart(2,'0') + ':' + String(totalMin % 60).padStart(2,'0');
+  }
+
+  function calc() {
+    const mg = Math.max(0, Number($('mg').value) || 0);
+    const half = Number($('half').value);
+    $('halfLabel').textContent = half + '시간';
+    if (!$('drank').value || !$('bed').value) return;
+
+    const drankMin = minutesOf($('drank').value);
+    const fresh = new Date();
+    const nowMin = fresh.getHours() * 60 + fresh.getMinutes();
+    let elapsedH = (nowMin - drankMin) / 60;
+    if (elapsedH < 0) elapsedH += 24; // 어제 마신 경우
+
+    const remain = h => mg * Math.pow(0.5, h / half);
+    const nowRemain = remain(elapsedH);
+
+    $('nowMg').textContent = Math.round(nowRemain) + ' mg';
+    const pct = mg > 0 ? nowRemain / mg * 100 : 0;
+    $('bar').style.width = Math.min(100, pct) + '%';
+    $('nowPct').textContent = '처음 양의 약 ' + Math.round(pct) + '%가 남아 있어요.';
+
+    // 취침 시각까지: 마신 시각 기준으로 다음 도래하는 잘 시각
+    let bedH = (minutesOf($('bed').value) - drankMin) / 60;
+    if (bedH <= 0) bedH += 24;
+    const bedRemain = remain(bedH);
+
+    // 50mg 아래로 떨어지는 시각
+    let lowRow = '';
+    if (mg > 50) {
+      const hLow = half * Math.log2(mg / 50);
+      lowRow = '<div class="row"><span>50mg 아래로 떨어지는 시각</span><b>' +
+               fmtTime(drankMin + hLow * 60) + '</b></div>';
+    }
+
+    $('rows').innerHTML =
+      '<div class="row"><span>잘 시각(' + $('bed').value + ')에 남은 양</span><b>' +
+        Math.round(bedRemain) + ' mg</b></div>' +
+      '<div class="row"><span>절반으로 줄어드는 시각</span><b>' +
+        fmtTime(drankMin + half * 60) + '</b></div>' + lowRow;
+  }
+
+  ['mg','drank','bed','half'].forEach(id => {
+    $(id).addEventListener('input', calc);
+    $(id).addEventListener('change', calc);
+  });
+  calc();
+</script>
+</body>
+</html>
