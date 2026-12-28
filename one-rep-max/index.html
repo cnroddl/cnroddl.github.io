@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1RM 계산기 — 든 무게와 횟수로 최대 무게 추정</title>
+<meta name="description" content="든 무게와 반복 횟수를 넣으면 에플리 공식으로 1RM(1회 최대 무게)을 추정하고 강도별 훈련 무게를 계산합니다.">
+<link rel="canonical" href="https://cnroddl.github.io/one-rep-max/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="1RM 계산기 — 든 무게와 횟수로 최대 무게 추정">
+<meta property="og:description" content="든 무게와 반복 횟수를 넣으면 에플리 공식으로 1RM을 추정하고 강도별 훈련 무게를 계산합니다.">
+<meta property="og:url" content="https://cnroddl.github.io/one-rep-max/">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background: #f6f7f9; color: #1c1e21; padding: 32px 16px; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 25px; margin-bottom: 8px; }
+  .sub { color: #5b6068; font-size: 15px; margin-bottom: 22px; line-height: 1.55; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 14px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input { width: 100%; max-width: 100%; min-width: 0; padding: 12px; font-size: 16px;
+          border: 1px solid #d8dce1; border-radius: 10px; background: #fff; }
+  input[type="range"] { padding: 0; height: 32px; accent-color: #b91c1c; }
+  .reps-head { display: flex; justify-content: space-between; align-items: center; }
+  .reps-badge { background: #b91c1c; color: #fff; font-weight: 700; font-size: 14px;
+                border-radius: 999px; padding: 3px 12px; min-width: 56px; text-align: center; }
+  .ticks { display: flex; justify-content: space-between; color: #8a8f98; font-size: 12px;
+           margin-top: 2px; padding: 0 2px; }
+  .big { font-size: 34px; font-weight: 800; color: #b91c1c; }
+  .row { display: flex; justify-content: space-between; padding: 9px 0;
+         border-bottom: 1px solid #eef0f2; font-size: 15px; }
+  .row:last-child { border-bottom: none; }
+  .row .dim { color: #8a8f98; font-size: 13px; }
+  .note { color: #8a8f98; font-size: 13px; line-height: 1.6; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏋️ 1RM 계산기</h1>
+  <p class="sub">든 무게와 반복 횟수로 한 번 들 수 있는 최대 무게(1RM)를 추정해요.</p>
+
+  <div class="card">
+    <label for="kg">든 무게 (kg)</label>
+    <input id="kg" type="number" value="100" min="1" max="500" step="2.5" inputmode="decimal">
+
+    <div class="reps-head">
+      <label for="reps" style="margin:14px 0 6px">반복 횟수</label>
+      <span class="reps-badge" id="repsLabel">5회</span>
+    </div>
+    <input id="reps" type="range" min="1" max="15" step="1" value="5">
+    <div class="ticks"><span>1회</span><span>8회</span><span>15회</span></div>
+    <p class="note">횟수가 적을수록 추정이 정확해요. 10회를 넘기면 오차가 커질 수 있어요.</p>
+  </div>
+
+  <div class="card">
+    <div class="note">추정 1RM</div>
+    <div class="big" id="orm">– kg</div>
+    <div style="margin-top:14px" id="rows"></div>
+  </div>
+
+  <p class="note">에플리 공식(1RM = 든 무게 × (1 + 횟수 ÷ 30))으로 계산한 참고용 추정치예요.
+  실제 최대 무게는 종목, 자세, 컨디션에 따라 달라요. 무거운 무게는 보조자와 함께 안전하게 시도하세요.</p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const roundHalf = v => Math.round(v * 2) / 2;
+
+  function calc() {
+    const kg = Number($('kg').value) || 0;
+    const reps = Number($('reps').value);
+    $('repsLabel').textContent = reps + '회';
+    if (kg <= 0) { $('orm').textContent = '– kg'; $('rows').innerHTML = ''; return; }
+
+    const orm = reps === 1 ? kg : kg * (1 + reps / 30);
+    $('orm').textContent = (Math.round(orm * 10) / 10).toFixed(1) + ' kg';
+
+    const zones = [
+      [95, '약 2회'], [90, '약 3~4회'], [85, '약 5~6회'], [80, '약 7~8회'],
+      [75, '약 9~10회'], [70, '약 11~12회'], [65, '약 13~15회'], [60, '약 16~20회']
+    ];
+    $('rows').innerHTML = zones.map(([pct, repText]) =>
+      '<div class="row"><span>' + pct + '% <span class="dim">' + repText + '</span></span><b>' +
+      roundHalf(orm * pct / 100) + ' kg</b></div>').join('');
+  }
+
+  ['kg','reps'].forEach(id => {
+    $(id).addEventListener('input', calc);
+    $(id).addEventListener('change', calc);
+  });
+  calc();
+</script>
+</body>
+</html>
