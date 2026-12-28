@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>러닝 페이스 계산기 — 목표 시간으로 km당 페이스</title>
+<meta name="description" content="달릴 거리와 목표 시간을 넣으면 km당 페이스, 속도, 구간별 통과 시간을 계산합니다. 5km, 10km, 하프, 풀코스 프리셋 제공.">
+<link rel="canonical" href="https://cnroddl.github.io/running-pace/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="러닝 페이스 계산기 — 목표 시간으로 km당 페이스">
+<meta property="og:description" content="달릴 거리와 목표 시간을 넣으면 km당 페이스, 속도, 구간별 통과 시간을 계산합니다.">
+<meta property="og:url" content="https://cnroddl.github.io/running-pace/">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background: #f6f7f9; color: #1c1e21; padding: 32px 16px; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 25px; margin-bottom: 8px; }
+  .sub { color: #5b6068; font-size: 15px; margin-bottom: 22px; line-height: 1.55; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 14px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input { width: 100%; max-width: 100%; min-width: 0; padding: 12px; font-size: 16px;
+          border: 1px solid #d8dce1; border-radius: 10px; background: #fff; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .presets button { border: 1px solid #d8dce1; background: #f6f7f9; border-radius: 999px;
+                    padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  .presets button.on { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .time-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .time-grid span { display: block; color: #8a8f98; font-size: 12px; margin-top: 4px; text-align: center; }
+  .big { font-size: 34px; font-weight: 800; color: #0f766e; }
+  .row { display: flex; justify-content: space-between; padding: 9px 0;
+         border-bottom: 1px solid #eef0f2; font-size: 15px; }
+  .row:last-child { border-bottom: none; }
+  .note { color: #8a8f98; font-size: 13px; line-height: 1.6; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏃 러닝 페이스 계산기</h1>
+  <p class="sub">목표 시간을 정하면 km당 몇 분 페이스로 달려야 하는지 계산해요.</p>
+
+  <div class="card">
+    <label for="km">거리 (km)</label>
+    <input id="km" type="number" value="10" min="0.1" max="200" step="0.1" inputmode="decimal">
+    <div class="presets" id="presets">
+      <button data-km="5">5km</button>
+      <button data-km="10" class="on">10km</button>
+      <button data-km="21.0975">하프 · 21.1km</button>
+      <button data-km="42.195">풀코스 · 42.2km</button>
+    </div>
+
+    <label>목표 시간</label>
+    <div class="time-grid">
+      <div><input id="hh" type="number" value="0" min="0" max="24" inputmode="numeric"><span>시간</span></div>
+      <div><input id="mm" type="number" value="50" min="0" max="59" inputmode="numeric"><span>분</span></div>
+      <div><input id="ss" type="number" value="0" min="0" max="59" inputmode="numeric"><span>초</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="note">km당 페이스</div>
+    <div class="big" id="pace">–</div>
+    <div style="margin-top:14px" id="rows"></div>
+  </div>
+
+  <p class="note">처음부터 끝까지 같은 페이스로 달린다고 가정한 계산이에요.
+  실제 대회에서는 초반 혼잡과 후반 체력 저하를 감안해 구간마다 조금씩 다르게 잡는 경우가 많아요.</p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  document.querySelectorAll('#presets button').forEach(b => {
+    b.addEventListener('click', () => {
+      $('km').value = b.dataset.km;
+      document.querySelectorAll('#presets button').forEach(x => x.classList.toggle('on', x === b));
+      calc();
+    });
+  });
+
+  function fmtPace(secPerKm) {
+    secPerKm = Math.round(secPerKm);
+    return Math.floor(secPerKm / 60) + '분 ' + String(secPerKm % 60).padStart(2, '0') + '초';
+  }
+  function fmtClock(totalSec) {
+    totalSec = Math.round(totalSec);
+    const h = Math.floor(totalSec / 3600), m = Math.floor(totalSec % 3600 / 60), s = totalSec % 60;
+    return (h > 0 ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+  }
+
+  function calc() {
+    const km = Number($('km').value) || 0;
+    const totalSec = (Number($('hh').value) || 0) * 3600 +
+                     (Number($('mm').value) || 0) * 60 +
+                     (Number($('ss').value) || 0);
+    if (km <= 0 || totalSec <= 0) { $('pace').textContent = '–'; $('rows').innerHTML = ''; return; }
+
+    const paceSec = totalSec / km;
+    $('pace').textContent = fmtPace(paceSec) + ' /km';
+
+    // 5km 단위 통과 시간 (마지막은 결승 지점)
+    let splits = '';
+    for (let d = 5; d < km; d += 5) {
+      splits += '<div class="row"><span>' + d + 'km 통과</span><b>' + fmtClock(paceSec * d) + '</b></div>';
+    }
+    splits += '<div class="row"><span>' + km + 'km 완주</span><b>' + fmtClock(totalSec) + '</b></div>';
+
+    $('rows').innerHTML =
+      '<div class="row"><span>속도</span><b>' + (km / (totalSec / 3600)).toFixed(1) + ' km/h</b></div>' +
+      '<div class="row"><span>마일당 페이스</span><b>' + fmtPace(paceSec * 1.609344) + ' /mi</b></div>' +
+      splits;
+  }
+
+  ['km','hh','mm','ss'].forEach(id => {
+    $(id).addEventListener('input', () => {
+      if (id === 'km') document.querySelectorAll('#presets button').forEach(x =>
+        x.classList.toggle('on', Number(x.dataset.km) === Number($('km').value)));
+      calc();
+    });
+  });
+  calc();
+</script>
+</body>
+</html>
