@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>단백질 섭취량 계산기 — 몸무게로 하루 권장량</title>
+<meta name="description" content="몸무게와 목표를 넣으면 하루 단백질 권장량과 끼니당 나눠 먹는 양을 계산합니다.">
+<link rel="canonical" href="https://cnroddl.github.io/protein-intake/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="단백질 섭취량 계산기 — 몸무게로 하루 권장량">
+<meta property="og:description" content="몸무게와 목표를 넣으면 하루 단백질 권장량과 끼니당 양을 계산합니다.">
+<meta property="og:url" content="https://cnroddl.github.io/protein-intake/">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background: #f6f7f9; color: #1c1e21; padding: 32px 16px; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 25px; margin-bottom: 8px; }
+  .sub { color: #5b6068; font-size: 15px; margin-bottom: 22px; line-height: 1.55; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 14px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input { width: 100%; max-width: 100%; min-width: 0; padding: 12px; font-size: 16px;
+          border: 1px solid #d8dce1; border-radius: 10px; background: #fff; }
+  input[type="range"] { padding: 0; height: 32px; accent-color: #15803d; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .presets button { border: 1px solid #d8dce1; background: #f6f7f9; border-radius: 999px;
+                    padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  .presets button.on { background: #15803d; color: #fff; border-color: #15803d; }
+  .rate-head { display: flex; justify-content: space-between; align-items: center; }
+  .rate-badge { background: #15803d; color: #fff; font-weight: 700; font-size: 14px;
+                border-radius: 999px; padding: 3px 12px; min-width: 76px; text-align: center; }
+  .ticks { display: flex; justify-content: space-between; color: #8a8f98; font-size: 12px;
+           margin-top: 2px; padding: 0 2px; }
+  .big { font-size: 34px; font-weight: 800; color: #15803d; }
+  .row { display: flex; justify-content: space-between; padding: 9px 0;
+         border-bottom: 1px solid #eef0f2; font-size: 15px; }
+  .row:last-child { border-bottom: none; }
+  .note { color: #8a8f98; font-size: 13px; line-height: 1.6; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🥚 단백질 섭취량 계산기</h1>
+  <p class="sub">몸무게와 목표로 하루에 단백질을 얼마나 먹으면 되는지 계산해요.</p>
+
+  <div class="card">
+    <label for="kg">몸무게 (kg)</label>
+    <input id="kg" type="number" value="70" min="20" max="250" step="0.5" inputmode="decimal">
+
+    <label>목표</label>
+    <div class="presets" id="presets">
+      <button data-rate="0.9">일반 건강 · 0.9</button>
+      <button data-rate="1.4">규칙적 운동 · 1.4</button>
+      <button data-rate="1.8" class="on">근육 증가 · 1.8</button>
+      <button data-rate="2.0">다이어트 중 근육 유지 · 2.0</button>
+    </div>
+
+    <div class="rate-head">
+      <label for="rate" style="margin:14px 0 6px">몸무게 1kg당 단백질</label>
+      <span class="rate-badge" id="rateLabel">1.8 g</span>
+    </div>
+    <input id="rate" type="range" min="0.8" max="2.4" step="0.1" value="1.8">
+    <div class="ticks"><span>0.8g</span><span>1.6g</span><span>2.4g</span></div>
+  </div>
+
+  <div class="card">
+    <div class="note">하루 단백질 권장량</div>
+    <div class="big" id="daily">– g</div>
+    <div style="margin-top:14px" id="rows"></div>
+  </div>
+
+  <p class="note">일반 성인은 몸무게 1kg당 약 0.8g, 운동하는 사람은 1.2~2.2g 범위가 흔히 권장돼요.
+  신장 질환 등 건강 상태에 따라 적정량이 다를 수 있으니, 해당하면 전문가와 상담하세요.</p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  document.querySelectorAll('#presets button').forEach(b => {
+    b.addEventListener('click', () => {
+      $('rate').value = b.dataset.rate;
+      document.querySelectorAll('#presets button').forEach(x => x.classList.toggle('on', x === b));
+      calc();
+    });
+  });
+
+  function calc() {
+    const kg = Number($('kg').value) || 0;
+    const rate = Number($('rate').value);
+    $('rateLabel').textContent = rate.toFixed(1) + ' g';
+    if (kg <= 0) { $('daily').textContent = '– g'; $('rows').innerHTML = ''; return; }
+
+    const daily = Math.round(kg * rate);
+    $('daily').textContent = daily + ' g';
+    $('rows').innerHTML =
+      '<div class="row"><span>3끼로 나눠 먹으면 끼니당</span><b>약 ' + Math.round(daily / 3) + ' g</b></div>' +
+      '<div class="row"><span>4끼로 나눠 먹으면 끼니당</span><b>약 ' + Math.round(daily / 4) + ' g</b></div>' +
+      '<div class="row"><span>닭가슴살로 치면 (100g당 약 23g)</span><b>약 ' + Math.round(daily / 23 * 100) + ' g</b></div>' +
+      '<div class="row"><span>계란으로 치면 (1개 약 6g)</span><b>약 ' + Math.round(daily / 6) + '개</b></div>';
+  }
+
+  ['kg','rate'].forEach(id => {
+    $(id).addEventListener('input', () => {
+      if (id === 'rate') document.querySelectorAll('#presets button').forEach(x =>
+        x.classList.toggle('on', Number(x.dataset.rate) === Number($('rate').value)));
+      calc();
+    });
+    $(id).addEventListener('change', calc);
+  });
+  calc();
+</script>
+</body>
+</html>
