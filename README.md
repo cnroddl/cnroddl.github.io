@@ -14,6 +14,8 @@
 - [1RM 계산기](https://cnroddl.github.io/one-rep-max/) — 든 무게와 횟수로 1회 최대 무게와 강도별 훈련 무게 추정
 - [단백질 섭취량 계산기](https://cnroddl.github.io/protein-intake/) — 몸무게와 목표로 하루 단백질 권장량 계산
 
+- [공수 계산기](https://cnroddl.github.io/gongsu-calculator/) — 1공수 일당과 근무한 공수, 연장 시간으로 받는 금액 계산
+
 ## 구조
 
 도구마다 폴더 하나에 `index.html` 하나가 들어 있는 단순한 구조입니다.

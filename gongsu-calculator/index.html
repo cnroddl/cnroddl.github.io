@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>공수 계산기 — 일당과 공수로 받는 금액 계산</title>
+<meta name="description" content="1공수 일당과 근무한 공수, 연장 근무 시간을 넣으면 공수 금액과 연장 금액, 총 받는 금액을 계산합니다.">
+<link rel="canonical" href="https://cnroddl.github.io/gongsu-calculator/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="공수 계산기 — 일당과 공수로 받는 금액 계산">
+<meta property="og:description" content="일당과 공수, 연장 시간으로 총 받는 금액을 계산합니다.">
+<meta property="og:url" content="https://cnroddl.github.io/gongsu-calculator/">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background: #f6f7f9; color: #1c1e21; padding: 32px 16px; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 25px; margin-bottom: 8px; }
+  .sub { color: #5b6068; font-size: 15px; margin-bottom: 22px; line-height: 1.55; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 14px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input { width: 100%; max-width: 100%; min-width: 0; padding: 12px; font-size: 16px;
+          border: 1px solid #d8dce1; border-radius: 10px; background: #fff; }
+  input[type="range"] { padding: 0; height: 32px; accent-color: #b45309; }
+  .rate-head { display: flex; justify-content: space-between; align-items: center; }
+  .rate-badge { background: #b45309; color: #fff; font-weight: 700; font-size: 14px;
+                border-radius: 999px; padding: 3px 12px; min-width: 64px; text-align: center; }
+  .ticks { display: flex; justify-content: space-between; color: #8a8f98; font-size: 12px;
+           margin-top: 2px; padding: 0 2px; }
+  .big { font-size: 34px; font-weight: 800; color: #b45309; }
+  .row { display: flex; justify-content: space-between; padding: 9px 0;
+         border-bottom: 1px solid #eef0f2; font-size: 15px; }
+  .row:last-child { border-bottom: none; }
+  .note { color: #8a8f98; font-size: 13px; line-height: 1.6; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🦺 공수 계산기</h1>
+  <p class="sub">1공수 일당과 근무한 공수를 넣으면 받는 금액을 계산해요. 연장 근무가 있으면 시간도 넣어보세요.</p>
+
+  <div class="card">
+    <label for="daily">1공수 일당 (원)</label>
+    <input id="daily" type="number" value="180000" min="0" step="1000" inputmode="numeric">
+
+    <label for="gongsu">근무한 공수</label>
+    <input id="gongsu" type="number" value="12.5" min="0" step="0.5" inputmode="decimal">
+
+    <label for="overtime">연장 근무 시간 (시간)</label>
+    <input id="overtime" type="number" value="6" min="0" step="0.5" inputmode="decimal">
+
+    <label for="baseHours">1공수 기준 시간 (시간)</label>
+    <input id="baseHours" type="number" value="8" min="1" step="0.5" inputmode="decimal">
+
+    <div class="rate-head">
+      <label for="rate" style="margin:14px 0 6px">연장 수당 배율</label>
+      <span class="rate-badge" id="rateLabel">1.5배</span>
+    </div>
+    <input id="rate" type="range" min="1" max="2" step="0.1" value="1.5">
+    <div class="ticks"><span>1.0배</span><span>1.5배</span><span>2.0배</span></div>
+  </div>
+
+  <div class="card">
+    <div class="note">총 받는 금액 (세금 공제 전)</div>
+    <div class="big" id="total">– 원</div>
+    <div style="margin-top:14px" id="rows"></div>
+  </div>
+
+  <p class="note">연장 금액은 일당을 기준 시간으로 나눈 시간당 단가에 배율을 곱해 계산해요.
+  현장마다 기준 시간과 배율이 다를 수 있으니 실제 조건에 맞게 바꿔보세요.
+  세금과 4대보험 공제 전 금액이라, 실제 입금액과는 차이가 있을 수 있어요.</p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+
+  function calc() {
+    const daily = Number($('daily').value) || 0;
+    const gongsu = Number($('gongsu').value) || 0;
+    const overtime = Number($('overtime').value) || 0;
+    const baseHours = Number($('baseHours').value) || 0;
+    const rate = Number($('rate').value);
+    $('rateLabel').textContent = rate.toFixed(1) + '배';
+    if (daily <= 0 || baseHours <= 0) {
+      $('total').textContent = '– 원'; $('rows').innerHTML = ''; return;
+    }
+    const base = daily * gongsu;
+    const hourly = daily / baseHours;
+    const otPay = hourly * rate * overtime;
+    $('total').textContent = won(base + otPay);
+    $('rows').innerHTML =
+      '<div class="row"><span>공수 금액 (' + gongsu + '공수)</span><b>' + won(base) + '</b></div>' +
+      '<div class="row"><span>연장 금액 (' + overtime + '시간 × ' + rate.toFixed(1) + '배)</span><b>' + won(otPay) + '</b></div>' +
+      '<div class="row"><span>시간당 단가 (일당 ÷ ' + baseHours + '시간)</span><b>' + won(hourly) + '</b></div>';
+  }
+
+  ['daily','gongsu','overtime','baseHours','rate'].forEach(id => {
+    $(id).addEventListener('input', calc);
+    $(id).addEventListener('change', calc);
+  });
+  calc();
+</script>
+</body>
+</html>
