@@ -16,6 +16,8 @@
 
 - [공수 계산기](https://cnroddl.github.io/gongsu-calculator/) — 1공수 일당과 근무한 공수, 연장 시간으로 받는 금액 계산
 
+- [주휴수당 계산기](https://cnroddl.github.io/weekly-holiday-pay/) — 시급과 1주 근무시간으로 주휴수당과 주급 계산
+
 ## 구조
 
 도구마다 폴더 하나에 `index.html` 하나가 들어 있는 단순한 구조입니다.

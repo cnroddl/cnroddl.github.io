@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>주휴수당 계산기 — 시급과 주 근무시간으로 계산</title>
+<meta name="description" content="시급과 1주 근무시간을 넣으면 주휴수당과 주휴수당을 포함한 주급, 월 환산 금액을 계산합니다.">
+<link rel="canonical" href="https://cnroddl.github.io/weekly-holiday-pay/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="주휴수당 계산기 — 시급과 주 근무시간으로 계산">
+<meta property="og:description" content="시급과 1주 근무시간으로 주휴수당과 주급을 계산합니다.">
+<meta property="og:url" content="https://cnroddl.github.io/weekly-holiday-pay/">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background: #f6f7f9; color: #1c1e21; padding: 32px 16px; }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  h1 { font-size: 25px; margin-bottom: 8px; }
+  .sub { color: #5b6068; font-size: 15px; margin-bottom: 22px; line-height: 1.55; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 14px;
+          box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 14px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input { width: 100%; max-width: 100%; min-width: 0; padding: 12px; font-size: 16px;
+          border: 1px solid #d8dce1; border-radius: 10px; background: #fff; }
+  input[type="range"] { padding: 0; height: 32px; accent-color: #1d4ed8; }
+  .rate-head { display: flex; justify-content: space-between; align-items: center; }
+  .rate-badge { background: #1d4ed8; color: #fff; font-weight: 700; font-size: 14px;
+                border-radius: 999px; padding: 3px 12px; min-width: 64px; text-align: center; }
+  .ticks { display: flex; justify-content: space-between; color: #8a8f98; font-size: 12px;
+           margin-top: 2px; padding: 0 2px; }
+  .big { font-size: 34px; font-weight: 800; color: #1d4ed8; }
+  .row { display: flex; justify-content: space-between; padding: 9px 0;
+         border-bottom: 1px solid #eef0f2; font-size: 15px; }
+  .row:last-child { border-bottom: none; }
+  .note { color: #8a8f98; font-size: 13px; line-height: 1.6; margin-top: 6px; }
+  .warn { color: #b45309; font-size: 14px; line-height: 1.6; margin-top: 10px; display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📅 주휴수당 계산기</h1>
+  <p class="sub">시급과 1주 근무시간으로 주휴수당이 얼마인지 계산해요.</p>
+
+  <div class="card">
+    <label for="hourly">시급 (원)</label>
+    <input id="hourly" type="number" value="10000" min="0" step="10" inputmode="numeric">
+
+    <div class="rate-head">
+      <label for="hours" style="margin:14px 0 6px">1주 근무시간</label>
+      <span class="rate-badge" id="hoursLabel">40시간</span>
+    </div>
+    <input id="hours" type="range" min="1" max="60" step="1" value="40">
+    <div class="ticks"><span>1시간</span><span>30시간</span><span>60시간</span></div>
+    <p class="warn" id="warn">1주 근무시간이 15시간 미만이면 주휴수당이 발생하지 않아요.</p>
+  </div>
+
+  <div class="card">
+    <div class="note">주휴수당 (1주)</div>
+    <div class="big" id="pay">– 원</div>
+    <div style="margin-top:14px" id="rows"></div>
+  </div>
+
+  <p class="note">주휴시간은 (1주 근무시간 ÷ 40) × 8시간으로 계산하고, 주 40시간을 넘겨 일해도 주휴시간은 8시간까지만 인정돼요.
+  1주 근무시간이 15시간 이상이고 약속한 근무일을 모두 채웠을 때(만근) 받을 수 있어요.
+  월 환산 금액은 주급에 4.345주를 곱한 참고용 금액이며, 세금 공제 전이에요.</p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const won = n => Math.round(n).toLocaleString('ko-KR') + '원';
+
+  function calc() {
+    const hourly = Number($('hourly').value) || 0;
+    const hours = Number($('hours').value);
+    $('hoursLabel').textContent = hours + '시간';
+    $('warn').style.display = hours < 15 ? 'block' : 'none';
+    if (hourly <= 0) { $('pay').textContent = '– 원'; $('rows').innerHTML = ''; return; }
+
+    const holidayHours = hours < 15 ? 0 : Math.min(hours, 40) / 40 * 8;
+    const pay = hourly * holidayHours;
+    const weekly = hourly * hours + pay;
+    $('pay').textContent = won(pay);
+    $('rows').innerHTML =
+      '<div class="row"><span>주휴시간</span><b>' + (Math.round(holidayHours * 10) / 10) + '시간</b></div>' +
+      '<div class="row"><span>주급 (주휴수당 포함)</span><b>' + won(weekly) + '</b></div>' +
+      '<div class="row"><span>월 환산 (주급 × 4.345주)</span><b>약 ' + won(weekly * 4.345) + '</b></div>';
+  }
+
+  ['hourly','hours'].forEach(id => {
+    $(id).addEventListener('input', calc);
+    $(id).addEventListener('change', calc);
+  });
+  calc();
+</script>
+</body>
+</html>
